@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Universal AI Chat Interface</title>
+    <style>
+        /* CSS Variables for Theming */
+        :root {
+            --bg-primary: #f0f4f9;
+            --bg-secondary: #ffffff;
+            --text-primary: #1f1f1f;
+            --text-secondary: #444746;
+            --accent-color: #1a73e8;
+            --user-msg-bg: #e3e3e3;
+            --ai-msg-bg: transparent;
+            --border-color: #e0e0e0;
+            --shadow-sm: 0 1px 2px 0 rgba(60,64,67,0.3), 0 1px 3px 1px rgba(60,64,67,0.15);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --transition: all 0.2s ease-in-out;
+            --sidebar-width: 280px;
+        }
+
+        /* Dark Mode Media Query */
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #131314;
+                --bg-secondary: #1e1f20;
+                --text-primary: #e3e3e3;
+                --text-secondary: #c4c7c5;
+                --accent-color: #a8c7fa;
+                --user-msg-bg: #282a2c;
+                --ai-msg-bg: transparent;
+                --border-color: #444746;
+            }
+        }
+
+        /* Reset & Base Styles */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* Layout */
+        .app-container {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: var(--sidebar-width);
+            background-color: var(--bg-primary);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 1rem;
+            transition: var(--transition);
+        }
+
+        .new-chat-btn {
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+            padding: 0.75rem 1rem;
+            border-radius: 999px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            box-shadow: var(--shadow-sm);
+            transition: var(--transition);
+        }
+
+        .new-chat-btn:hover {
+            background-color: var(--border-color);
+        }
+
+        .recent-chats {
+            margin-top: 2rem;
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+
+        .recent-title {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+            padding-left: 0.5rem;
+        }
+
+        .chat-history-item {
+            padding: 0.75rem;
+            border-radius: 8px;
+            cursor: pointer;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            transition: var(--transition);
+        }
+
+        .chat-history-item:hover {
+            background-color: var(--border-color);
+            color: var(--text-primary);
+        }
+
+        .sidebar-footer {
+            margin-top: auto; 
+            padding-top: 1rem;
+        }
+
+        .settings-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            width: 100%;
+            padding: 0.75rem;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: var(--transition);
+        }
+
+        .settings-btn:hover {
+            background-color: var(--border-color);
+            color: var(--text-primary);
+        }
+
+        /* Main Chat Area */
+        .main-content {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background-color: var(--bg-secondary);
+        }
+
+        header {
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .model-selector {
+            font-size: 1.25rem;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        /* Messages Container */
+        .chat-container {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            scroll-behavior: smooth;
+        }
+
+        .message-wrapper {
+            display: flex;
+            max-width: 800px;
+            margin: 0 auto;
+            width: 100%;
+            gap: 1rem;
+            animation: fadeIn 0.3s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-wrapper.user {
+            justify-content: flex-end;
+        }
+
+        .avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .avatar.ai {
+            background: linear-gradient(135deg, #1a73e8, #8ab4f8);
+            color: white;
+        }
+
+        .avatar.user-avatar {
+            background-color: var(--border-color);
+            color: var(--text-primary);
+        }
+
+        .message {
+            padding: 1rem;
+            border-radius: 12px;
+            font-size: 1rem;
+            line-height: 1.6;
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+
+        .message-wrapper.user .message {
+            background-color: var(--user-msg-bg);
+            border-bottom-right-radius: 4px;
+        }
+
+        .message-wrapper.ai .message {
+            background-color: var(--ai-msg-bg);
+            padding-left: 0;
+            padding-top: 0.3rem;
+        }
+
+        /* Input Area */
+        .input-container {
+            max-width: 800px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 1rem 2rem 2rem;
+        }
+
+        .input-box {
+            background-color: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 24px;
+            padding: 0.5rem 1rem;
+            display: flex;
+            align-items: flex-end;
+            gap: 0.5rem;
+            box-shadow: var(--shadow-md);
+            transition: var(--transition);
+        }
+
+        .input-box:focus-within {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 1px var(--accent-color);
+        }
+
+        textarea {
+            flex-grow: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 1rem;
+            resize: none;
+            max-height: 200px;
+            min-height: 24px;
+            padding: 0.75rem 0;
+            line-height: 1.5;
+            overflow-y: hidden;
+        }
+
+        textarea::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .action-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            padding: 0.75rem;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: var(--transition);
+        }
+
+        .action-btn:hover {
+            background-color: var(--border-color);
+            color: var(--text-primary);
+        }
+
+        .send-btn {
+            color: var(--accent-color);
+        }
+
+        .send-btn:disabled {
+            color: var(--text-secondary);
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Typography Formatting within AI Messages */
+        .message p { margin-bottom: 0.75rem; }
+        .message p:last-child { margin-bottom: 0; }
+        .message code { background: var(--bg-primary); padding: 0.2rem 0.4rem; border-radius: 4px; font-family: monospace; }
+        .message pre { background: var(--bg-primary); padding: 1rem; border-radius: 8px; overflow-x: auto; margin: 1rem 0; font-family: monospace; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .sidebar { display: none; }
+            .chat-container { padding: 1rem; }
+            .input-container { padding: 1rem; }
+            .message { max-width: 90%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <aside class="sidebar">
+            <button class="new-chat-btn" onclick="clearChat()">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                New chat
+            </button>
+            <div class="recent-chats">
+                <div class="recent-title">Recent</div>
+                <div class="chat-history-item">How to center a div...</div>
+                <div class="chat-history-item">Write a Python script for...</div>
+                <div class="chat-history-item">Explain quantum physics...</div>
+            </div>
+            
+            <div class="sidebar-footer">
+                <button class="settings-btn">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    Settings
+                </button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <header>
+                <div class="model-selector">Universal AI ✦</div>
+            </header>
+
+            <div class="chat-container" id="chat-container">
+                <div class="message-wrapper ai" id="welcome-msg">
+                    <div class="avatar ai">✦</div>
+                    <div class="message">
+                        <h2>Hello!</h2>
+                        <p style="color: var(--text-secondary); margin-top: 0.5rem;">How can I help you today?</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="input-container">
+                <div class="input-box">
+                    <button class="action-btn" title="Upload Image">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
+                    </button>
+                    <textarea id="prompt-input" placeholder="Enter a prompt here" rows="1"></textarea>
+                    <button class="action-btn send-btn" id="send-btn" disabled>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // DOM Elements
+        const chatContainer = document.getElementById('chat-container');
+        const promptInput = document.getElementById('prompt-input');
+        const sendBtn = document.getElementById('send-btn');
+        const welcomeMsg = document.getElementById('welcome-msg');
+
+        // Auto-resize textarea
+        promptInput.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+            
+            // Enable/Disable send button
+            if (this.value.trim().length > 0) {
+                sendBtn.removeAttribute('disabled');
+            } else {
+                sendBtn.setAttribute('disabled', 'true');
+            }
+        });
+
+        // Handle Enter key (Submit on Enter, Newline on Shift+Enter)
+        promptInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleSend();
+            }
+        });
+
+        sendBtn.addEventListener('click', handleSend);
+
+        function handleSend() {
+            const text = promptInput.value.trim();
+            if (!text) return;
+
+            // Remove welcome message if it exists
+            if (welcomeMsg && welcomeMsg.parentNode) {
+                welcomeMsg.remove();
+            }
+
+            // 1. Append User Message
+            appendMessage(text, 'user');
+
+            // Reset Input
+            promptInput.value = '';
+            promptInput.style.height = 'auto';
+            sendBtn.setAttribute('disabled', 'true');
+
+            // 2. Simulate AI Processing & Response
+            showTypingIndicator();
+            
+            setTimeout(() => {
+                removeTypingIndicator();
+                const mockResponse = generateMockResponse(text);
+                appendMessage(mockResponse, 'ai');
+            }, 1000 + Math.random() * 1000); // Random delay 1-2s
+        }
+
+        function appendMessage(text, sender) {
+            const wrapper = document.createElement('div');
+            wrapper.className = `message-wrapper ${sender}`;
+
+            // Escape HTML to prevent XSS (Basic implementation)
+            const safeText = text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            
+            // Basic Markdown parsing (Bold and Line breaks) for AI
+            let formattedText = safeText;
+            if (sender === 'ai') {
+                formattedText = formattedText.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+                formattedText = formattedText.replace(/\n/g, '<br>');
+            }
+
+            const avatarHTML = sender === 'ai' 
+                ? `<div class="avatar ai">✦</div>` 
+                : `<div class="avatar user-avatar">U</div>`;
+
+            wrapper.innerHTML = `
+                ${sender === 'ai' ? avatarHTML : ''}
+                <div class="message">${sender === 'user' ? safeText : formattedText}</div>
+                ${sender === 'user' ? avatarHTML : ''}
+            `;
+
+            chatContainer.appendChild(wrapper);
+            scrollToBottom();
+        }
+
+        function showTypingIndicator() {
+            const wrapper = document.createElement('div');
+            wrapper.className = `message-wrapper ai`;
+            wrapper.id = 'typing-indicator';
+            wrapper.innerHTML = `
+                <div class="avatar ai">✦</div>
+                <div class="message" style="color: var(--text-secondary);">
+                    <em>Thinking...</em>
+                </div>
+            `;
+            chatContainer.appendChild(wrapper);
+            scrollToBottom();
+        }
+
+        function removeTypingIndicator() {
+            const indicator = document.getElementById('typing-indicator');
+            if (indicator) indicator.remove();
+        }
+
+        function scrollToBottom() {
+            chatContainer.scrollTo({
+                top: chatContainer.scrollHeight,
+                behavior: 'smooth'
+            });
+        }
+
+        function clearChat() {
+            chatContainer.innerHTML = '';
+            // Re-inject welcome message
+            if(welcomeMsg) chatContainer.appendChild(welcomeMsg);
+        }
+
+        // Mock AI Logic based on keywords
+        function generateMockResponse(prompt) {
+            const lowerPrompt = prompt.toLowerCase();
+            if (lowerPrompt.includes('hello') || lowerPrompt.includes('hi')) {
+                return "Hello! I am a simulated Universal AI. How can I assist you with your frontend development today?";
+            } else if (lowerPrompt.includes('code') || lowerPrompt.includes('html')) {
+                return "Here is a code snippet as requested:\n\n`<div class='example'>Hello World</div>`\n\nLet me know if you need CSS to style it!";
+            } else if (lowerPrompt.includes('joke')) {
+                return "Why do programmers prefer dark mode?\n\n**Because light attracts bugs.**";
+            } else {
+                return "I understand you are asking about: **" + prompt + "**. \n\nSince I am a zero-build-tool frontend mockup created to demonstrate UX/UI architecture, I don't have a real backend LLM connected right now. But the interface works flawlessly!";
+            }
+        }
+    </script>
+</body>
+</html>
